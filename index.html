@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🏃 بازی پرش از مانع (نسخه آسان‌تر)</title>
+  <style>
+    body {
+      margin: 0;
+      background: linear-gradient(to top, #9be2fe, #67d1fb);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      font-family: sans-serif;
+      direction: rtl;
+    }
+
+    #container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* دکمه بروزرسانی */
+    #updates-btn {
+      background: #0077ff;
+      color: white;
+      border: none;
+      padding: 8px 20px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: bold;
+      transition: 0.2s;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+
+    #updates-btn:hover {
+      background: #005ed1;
+    }
+
+    /* بخش بازی */
+    #game {
+      width: 600px;
+      height: 200px;
+      background: #fff;
+      border: 3px solid #333;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #player {
+      width: 40px;
+      height: 40px;
+      background: #ff4757;
+      position: absolute;
+      bottom: 0;
+      left: 50px;
+      border-radius: 8px;
+    }
+
+    .obstacle {
+      width: 30px;
+      height: 50px;
+      background: #2f3542;
+      position: absolute;
+      bottom: 0;
+      border-radius: 6px;
+    }
+
+    #score {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      color: #333;
+      font-size: 18px;
+    }
+
+    /* مودال‌ها */
+    #modal, #updates-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+    }
+
+    .modal-content {
+      background: #fff;
+      padding: 25px 40px;
+      border-radius: 14px;
+      text-align: center;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+      animation: pop 0.3s ease;
+      position: absolute;
+      top: 50%;
+      left: 50%; /* 🎯 وسط واقعی صفحه */
+      transform: translate(-50%, -50%);
+      max-width: 90%;
+    }
+
+    @keyframes pop {
+      from { transform: scale(0.85) translate(-50%, -50%); opacity: 0; }
+      to { transform: scale(1) translate(-50%, -50%); opacity: 1; }
+    }
+
+    .modal-content h2 {
+      color: #e74c3c;
+      margin-bottom: 10px;
+      font-size: 24px;
+    }
+
+    .modal-content p {
+      margin-bottom: 20px;
+      font-size: 18px;
+      color: #333;
+    }
+
+    button {
+      background: #27ae60;
+      color: #fff;
+      border: none;
+      padding: 10px 25px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #219150;
+    }
+
+    #updates-modal .modal-content {
+      max-width: 400px;
+      text-align: right;
+      left: 50%; /* وسط واقعی صفحه */
+    }
+
+    #updates-modal h3 {
+      color: #0077ff;
+      margin-bottom: 10px;
+    }
+
+    #updates-modal ul {
+      padding-right: 20px;
+      font-size: 16px;
+      color: #333;
+    }
+
+    #updates-modal li {
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <button id="updates-btn">بروزرسانی</button>
+    <div id="game">
+      <div id="score">امتیاز: 0</div>
+      <div id="player"></div>
+    </div>
+  </div>
+
+  <!-- مودال باخت -->
+  <div id="modal">
+    <div class="modal-content">
+      <h2>باختی!</h2>
+      <p>امتیازت: <span id="final-score">0</span></p>
+      <button id="restart-btn">شروع دوباره</button>
+    </div>
+  </div>
+
+  <!-- مودال بروزرسانی -->
+  <div id="updates-modal">
+    <div class="modal-content">
+      <h3>📢 بروزرسانی</h3>
+      <ul>
+        <li>🐢 کاهش سرعت بازی برای راحت‌تر شدن ✅</li>
+      </ul>
+      <button id="close-updates">بستن</button>
+    </div>
+  </div>
+
+  <script>
+    const game = document.getElementById("game");
+    const player = document.getElementById("player");
+    const scoreEl = document.getElementById("score");
+    const modal = document.getElementById("modal");
+    const finalScore = document.getElementById("final-score");
+    const restartBtn = document.getElementById("restart-btn");
+    const updatesBtn = document.getElementById("updates-btn");
+    const updatesModal = document.getElementById("updates-modal");
+    const closeUpdates = document.getElementById("close-updates");
+
+    let playerY = 0;
+    let velocity = 0;
+    let gravity = 0.8;
+    let isJumping = false;
+    let obstacles = [];
+    let score = 0;
+    let gameOver = false;
+
+    const playerX = 50;
+    const playerWidth = 40;
+    const playerHeight = 40;
+
+    function jump() {
+      if (!isJumping && !gameOver) {
+        isJumping = true;
+        velocity = 14;
+      }
+    }
+
+    function updatePlayer() {
+      if (isJumping) {
+        playerY += velocity;
+        velocity -= gravity;
+        if (playerY <= 0) {
+          playerY = 0;
+          isJumping = false;
+        }
+      }
+      player.style.bottom = playerY + "px";
+    }
+
+    function createObstacle() {
+      if (gameOver) return;
+      const obstacle = document.createElement("div");
+      obstacle.classList.add("obstacle");
+      obstacle.x = 600;
+      game.appendChild(obstacle);
+      obstacles.push(obstacle);
+      setTimeout(createObstacle, 1800 + Math.random() * 1000);
+    }
+
+    function gameLoop() {
+      if (gameOver) return;
+
+      updatePlayer();
+
+      obstacles.forEach((obstacle, index) => {
+        obstacle.x -= 2.5; // 🐢 سرعت کمتر شد
+        obstacle.style.left = obstacle.x + "px";
+
+        const obsWidth = 30;
+        const obsHeight = 50;
+
+        const touchingX = obstacle.x < playerX + playerWidth && obstacle.x + obsWidth > playerX;
+        const touchingY = playerY < obsHeight;
+
+        if (touchingX && touchingY) {
+          gameOver = true;
+          showModal();
+        }
+
+        if (obstacle.x + obsWidth < 0) {
+          obstacles.splice(index, 1);
+          obstacle.remove();
+          if (!gameOver) {
+            score++;
+            scoreEl.textContent = "امتیاز: " + score;
+          }
+        }
+      });
+
+      if (!gameOver) requestAnimationFrame(gameLoop);
+    }
+
+    function showModal() {
+      finalScore.textContent = score;
+      modal.style.display = "flex";
+    }
+
+    function hideModal() {
+      modal.style.display = "none";
+    }
+
+    function restart() {
+      obstacles.forEach(o => o.remove());
+      obstacles = [];
+      playerY = 0;
+      velocity = 0;
+      isJumping = false;
+      score = 0;
+      scoreEl.textContent = "امتیاز: 0";
+      gameOver = false;
+      hideModal();
+      createObstacle();
+      gameLoop();
+    }
+
+    updatesBtn.addEventListener("click", () => updatesModal.style.display = "flex");
+    closeUpdates.addEventListener("click", () => updatesModal.style.display = "none");
+
+    document.addEventListener("keydown", e => { if (e.code === "Space") jump(); });
+    document.addEventListener("click", () => jump());
+    restartBtn.addEventListener("click", restart);
+
+    createObstacle();
+    gameLoop();
+  </script>
+</body>
+</html>
